@@ -1,0 +1,231 @@
+[gd_scene format=3 uid="uid://c0wouywjk81x6"]
+
+[ext_resource type="Texture2D" uid="uid://dgqviyehvkmdx" path="res://assets/Sprites/crosshair.png" id="1_4flbx"]
+[ext_resource type="PackedScene" uid="uid://c1m7ltjn7qw74" path="res://gun.tscn" id="2_onrkg"]
+[ext_resource type="Texture2D" uid="uid://csngjv07upgy6" path="res://icon.svg" id="3_i3pqv"]
+
+[sub_resource type="GDScript" id="GDScript_sh265"]
+script/source = "extends CharacterBody3D
+
+# --- متغيرات الحركة والكاميرا ---
+@export var speed: float = 5.0
+@export var jump_velocity: float = 4.5
+@export var mouse_sensitivity: float = 0.003
+
+var gravity: float = ProjectSettings.get_setting(\"physics/3d/default_gravity\")
+
+# جلب الكاميرا والـ Head بناءً على تصميمك في الـ Scene Tree
+@onready var head: Node3D = $Head
+@onready var camera_3d: Camera3D = $Head/Camera3D
+
+# --- نظام القلوب ---
+@export var max_hearts: int = 3
+var current_hearts: int = 3
+
+@onready var heart1: TextureRect = $CanvasLayer/HBoxContainer/heartsUI
+@onready var heart2: TextureRect = $CanvasLayer/HBoxContainer/heartsUI2
+@onready var heart3: TextureRect = $CanvasLayer/HBoxContainer/heartsUI3
+
+func _ready() -> void:
+	current_hearts = max_hearts
+	update_hearts_visibility()
+	Input.set_mouse_mode(Input.MOUSE_MODE_CAPTURED)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventMouseMotion and Input.get_mouse_mode() == Input.MOUSE_MODE_CAPTURED:
+		# التدوير الأفقي للاعب
+		rotate_y(-event.relative.x * mouse_sensitivity)
+		# التدوير العمودي عبر عقدة الـ Head لمنع تشوه الحركة
+		if head:
+			head.rotate_x(-event.relative.y * mouse_sensitivity)
+			head.rotation.x = clamp(head.rotation.x, deg_to_rad(-89), deg_to_rad(89))
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity.y -= gravity * delta
+
+	if Input.is_action_just_pressed(\"ui_accept\") and is_on_floor():
+		velocity.y = jump_velocity
+
+	var input_dir := Input.get_vector(\"ui_left\", \"ui_right\", \"ui_up\", \"ui_down\")
+	var direction := (transform.basis * Vector3(input_dir.x, 0, input_dir.y)).normalized()
+	
+	if direction:
+		velocity.x = direction.x * speed
+		velocity.z = direction.z * speed
+	else:
+		velocity.x = move_toward(velocity.x, 0, speed)
+		velocity.z = move_toward(velocity.z, 0, speed)
+
+	move_and_slide()
+	
+	if Input.is_action_just_pressed(\"ui_cancel\"):
+		Input.set_mouse_mode(Input.MOUSE_MODE_VISIBLE)
+
+# --- دالة الضرر واختفاء الصور ---
+func take_damage(amount: int) -> void:
+	current_hearts -= amount
+	current_hearts = clamp(current_hearts, 0, max_hearts)
+	
+	update_hearts_visibility()
+	
+	if current_hearts <= 0:
+		player_die()
+
+func update_hearts_visibility() -> void:
+	if current_hearts >= 3:
+		if heart1: heart1.visible = true
+		if heart2: heart2.visible = true
+		if heart3: heart3.visible = true
+	elif current_hearts == 2:
+		if heart1: heart1.visible = true
+		if heart2: heart2.visible = true
+		if heart3: heart3.visible = false  # إخفاء القلب الثالث
+	elif current_hearts == 1:
+		if heart1: heart1.visible = true
+		if heart2: heart2.visible = false # إخفاء القلب الثاني
+		if heart3: heart3.visible = false
+	else:
+		if heart1: heart1.visible = false # إخفاء الجميع عند الموت
+		if heart2: heart2.visible = false
+		if heart3: heart3.visible = false
+
+func player_die() -> void:
+	print(\"اللاعب مات!\")
+	get_tree().reload_current_scene()
+"
+
+[sub_resource type="CapsuleMesh" id="CapsuleMesh_4flbx"]
+
+[sub_resource type="CapsuleShape3D" id="CapsuleShape3D_onrkg"]
+
+[sub_resource type="Animation" id="Animation_i3pqv"]
+length = 0.001
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Head/Camera3D/gun:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0.2745862, -1.1417199, -5.4981074)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Head/Camera3D/gun:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, 1.5701157, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Head/Camera3D/gun:scale")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0.907906, 0.60691386, 0.5077102)]
+}
+
+[sub_resource type="Animation" id="Animation_hqtel"]
+resource_name = "shoot"
+tracks/0/type = "value"
+tracks/0/imported = false
+tracks/0/enabled = true
+tracks/0/path = NodePath("Head/Camera3D/gun:position")
+tracks/0/interp = 1
+tracks/0/loop_wrap = true
+tracks/0/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0.2745862, -1.1417199, -5.4981074)]
+}
+tracks/1/type = "value"
+tracks/1/imported = false
+tracks/1/enabled = true
+tracks/1/path = NodePath("Head/Camera3D/gun:rotation")
+tracks/1/interp = 1
+tracks/1/loop_wrap = true
+tracks/1/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0, 1.5701157, 0)]
+}
+tracks/2/type = "value"
+tracks/2/imported = false
+tracks/2/enabled = true
+tracks/2/path = NodePath("Head/Camera3D/gun:scale")
+tracks/2/interp = 1
+tracks/2/loop_wrap = true
+tracks/2/keys = {
+"times": PackedFloat32Array(0),
+"transitions": PackedFloat32Array(1),
+"update": 0,
+"values": [Vector3(0.907906, 0.60691386, 0.5077102)]
+}
+
+[sub_resource type="AnimationLibrary" id="AnimationLibrary_sweqy"]
+_data = {
+&"RESET": SubResource("Animation_i3pqv"),
+&"shoot": SubResource("Animation_hqtel")
+}
+
+[node name="CharacterBody3D" type="CharacterBody3D" unique_id=3668204]
+script = SubResource("GDScript_sh265")
+
+[node name="MeshInstance3D" type="MeshInstance3D" parent="." unique_id=493261381]
+mesh = SubResource("CapsuleMesh_4flbx")
+
+[node name="CollisionShape3D" type="CollisionShape3D" parent="." unique_id=662941894]
+shape = SubResource("CapsuleShape3D_onrkg")
+
+[node name="Head" type="Node3D" parent="." unique_id=510217425]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0.679, 0)
+
+[node name="Camera3D" type="Camera3D" parent="Head" unique_id=897780475]
+current = true
+fov = 80.5
+
+[node name="Crosshair" type="Sprite2D" parent="Head/Camera3D" unique_id=1346480991]
+position = Vector2(542, 304)
+texture = ExtResource("1_4flbx")
+
+[node name="gun" parent="Head/Camera3D" unique_id=122848890 instance=ExtResource("2_onrkg")]
+transform = Transform3D(0.0006179583, 0, 0.5077101, 0, 0.60691386, 0, -0.90790576, 0, 0.00034556852, 0.2745862, -1.1417199, -5.4981074)
+
+[node name="CanvasLayer" type="CanvasLayer" parent="." unique_id=322778931]
+
+[node name="HBoxContainer" type="HBoxContainer" parent="CanvasLayer" unique_id=1374579627]
+offset_right = 40.0
+offset_bottom = 40.0
+
+[node name="heartsUI" type="TextureRect" parent="CanvasLayer/HBoxContainer" unique_id=200521825]
+layout_mode = 2
+texture = ExtResource("3_i3pqv")
+stretch_mode = 1
+
+[node name="heartsUI2" type="TextureRect" parent="CanvasLayer/HBoxContainer" unique_id=743929737]
+layout_mode = 2
+texture = ExtResource("3_i3pqv")
+stretch_mode = 1
+
+[node name="heartsUI3" type="TextureRect" parent="CanvasLayer/HBoxContainer" unique_id=986405611]
+layout_mode = 2
+texture = ExtResource("3_i3pqv")
+stretch_mode = 1
+
+[node name="AnimationPlayer" type="AnimationPlayer" parent="." unique_id=874650053]
+libraries/ = SubResource("AnimationLibrary_sweqy")
